@@ -56,3 +56,37 @@ def extract_hand_features(image_bgr):
     """Backward-compatible BdSL feature extraction."""
     raw = extract_raw_hand_landmarks(image_bgr)
     return None if raw is None else normalize_bdsl(raw)
+
+
+class LiveHandLandmarkExtractor:
+    """Reusable MediaPipe detector for continuous video frames."""
+
+    def __init__(self):
+        self.hands = _mp_hands.Hands(
+            static_image_mode=False,
+            max_num_hands=1,
+            min_detection_confidence=0.5,
+            min_tracking_confidence=0.5
+        )
+
+    def extract(self, image_bgr):
+        image_rgb = cv2.cvtColor(
+            image_bgr,
+            cv2.COLOR_BGR2RGB
+        )
+
+        result = self.hands.process(image_rgb)
+
+        if not result.multi_hand_landmarks:
+            return None
+
+        points = np.array(
+            [[lm.x, lm.y, lm.z]
+             for lm in result.multi_hand_landmarks[0].landmark],
+            dtype=np.float32
+        )
+
+        return points.flatten()
+
+    def close(self):
+        self.hands.close()

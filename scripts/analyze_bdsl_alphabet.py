@@ -34,24 +34,46 @@ model = data["model"]
 features = data["feature_columns"]
 
 alphabet = df[
-    df["label"].astype(str).str.contains("Sign Alphabets", case=False)
+    df["label"].astype(str).str.contains(
+        "Sign Alphabets", case=False, na=False
+    )
 ].copy()
 
 if alphabet.empty:
-    raise ValueError("Alphabet dataset not found. Check CSV label column.")
+    raise ValueError("Alphabet dataset not found.")
 
-# Same signer-independent split as training
-signer_column = "signer"
+# Match training sample limit and random seed
+max_per_class = 1000
+alphabet = pd.concat(
+    [
+        group.sample(
+            n=min(len(group), max_per_class),
+            random_state=42
+        )
+        for _, group in alphabet.groupby("label")
+    ],
+    ignore_index=True
+)
 
-if signer_column not in alphabet.columns:
-    raise ValueError("Signer column not found in CSV.")
+if "signer" not in alphabet.columns:
+    raise ValueError("Signer column not found.")
 
-signers = sorted(alphabet[signer_column].unique())
-test_signers = set(signers[::5])
+# Match the training script: split signers separately per class
+test_parts = []
 
-test_df = alphabet[
-    alphabet[signer_column].isin(test_signers)
-].copy()
+for label, class_df in alphabet.groupby("label"):
+    signers = sorted(class_df["signer"].unique())
+
+    if len(signers) < 2:
+        raise ValueError(f"Not enough signers for {label}")
+
+    test_signers = set(signers[::5])
+
+    test_parts.append(
+        class_df[class_df["signer"].isin(test_signers)]
+    )
+
+test_df = pd.concat(test_parts, ignore_index=True)
 
 X_test = test_df[features].values
 y_test = test_df["label"].astype(str).values

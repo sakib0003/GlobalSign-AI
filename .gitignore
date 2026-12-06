@@ -85,3 +85,9 @@ htmlcov/
 build/
 dist/
 *.egg-info/
+
+# ==================================
+# Allow required files from nested ASL project
+# ==================================
+!external/asl_landmark_project/models/
+!external/asl_landmark_project/models/**
