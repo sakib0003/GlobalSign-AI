@@ -1,88 +1,108 @@
-# Global AI Sign Language Translator
+# 🌍 Global AI Sign Language Translator
 
-An AI-powered sign language recognition project, starting with **Bangladesh Sign Language (BdSL)**, with a long-term vision of supporting multiple sign languages worldwide.
+### AI-Powered Sign Language Recognition and Translation
 
-## Project Overview
+[![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)](https://www.python.org/)
+[![Machine Learning](https://img.shields.io/badge/Machine%20Learning-Scikit--learn-orange.svg)](https://scikit-learn.org/)
+[![Computer Vision](https://img.shields.io/badge/Computer%20Vision-OpenCV-green.svg)](https://opencv.org/)
+[![Status](https://img.shields.io/badge/Status-Research%20%26%20Development-blue.svg)]()
+[![License](https://img.shields.io/badge/License-Not%20Specified-lightgrey.svg)]()
 
-Global AI Sign Language Translator aims to recognize sign language gestures using computer vision and machine learning.
+**Global AI Sign Language Translator** is an AI-powered research and development project focused on recognizing sign language gestures using computer vision and machine learning.
 
-The project currently focuses on three recognition tasks:
+The project initially focuses on **Bangladesh Sign Language (BdSL)**, with experimental work toward supporting additional sign languages.
 
-- **Alphabet Recognition:** 37 BdSL alphabet classes.
-- **Digit Recognition:** 10 BdSL digit classes.
-- **Word Recognition:** 126 BdSL word classes.
+Its goal is to make sign language recognition more accessible and explore ways to bridge communication gaps between Deaf and hearing communities.
 
-The long-term goal is to develop a system that can help bridge communication gaps between Deaf and hearing communities.
+---
 
-## Current Development Status
+## ✨ Key Features
 
-| Feature | Status |
+- **BdSL Alphabet Recognition:** Recognition of 37 alphabet classes.
+- **BdSL Digit Recognition:** Recognition of 10 digit classes.
+- **BdSL Word Recognition:** Recognition of 126 word classes.
+- **Hand Landmark Extraction:** MediaPipe-based hand landmark processing.
+- **Pose Landmark Extraction:** Body and pose feature processing.
+- **Continuous Sign Recognition:** Webcam-based sign recognition.
+- **Sentence Builder:** Accumulate recognized signs into a sentence.
+- **Text-to-Speech:** Bengali and English speech output using gTTS.
+- **Multiple ML Models:** SVM and tree-based classifiers.
+
+## 🚀 Project Status
+
+| Component | Status |
 |---|---|
 | BdSL Alphabet Recognition | Implemented |
 | BdSL Digit Recognition | Implemented |
 | BdSL Word Recognition | Implemented |
 | Hand Landmark Extraction | Implemented |
 | Pose Landmark Extraction | Implemented |
-| Webcam Recognition | In development |
-| Sentence Builder | Planned |
-| Bengali Text-to-Speech | Planned |
+| Webcam Recognition | Implemented |
+| Continuous Sign Recognition | Implemented |
+| Sentence Builder | Implemented |
+| Bengali Text-to-Speech | Implemented |
+| English Text-to-Speech | Implemented |
 | English Translation | Planned |
-| ASL Support | Future Development |
+| ASL Support | Experimental / Future Development |
 
-## Technology Stack
-
-- Python
-- OpenCV
-- MediaPipe
-- Scikit-learn
-- YOLO
-- NumPy
-- Pandas
-- Joblib
-
-## Machine Learning Models
+## 🧠 Machine Learning Models
 
 ### 1. BdSL Alphabet Recognition
 
 - Dataset: BdSL47
 - Classes: 37
-- Features: 63 hand landmark coordinates
-- Model: Support Vector Machine (RBF)
-- Signer-independent test accuracy: 80.69%
+- Input features: 63 hand landmark coordinates
+- Feature processing: Wrist-relative landmark normalization
+- Model: Support Vector Machine (RBF kernel)
+
+**Evaluation:**
+- Five-fold signer-independent GroupKFold evaluation
+- Out-of-fold accuracy: approximately **73.95%**
+- Macro F1-score: approximately **0.7385**
 
 ### 2. BdSL Digit Recognition
 
 - Dataset: BdSL47
 - Classes: 10
 - Features: Normalized hand landmarks
-- Model: Machine Learning classifier
-- Signer-independent test accuracy: 96%
+- Model: ExtraTrees classifier
+
+**Evaluation:**
+- Accuracy: **96%**
+- Evaluation used two held-out signers.
 
 ### 3. BdSL Word Recognition
 
 - Dataset: BdSL126
 - Classes: 126
 - Features: Hand and body pose landmarks
-- Model: ExtraTrees Classifier
-- Reported validation accuracy: 95.82%
+- Model: ExtraTrees-based classifier
 
-**Evaluation Note:** The word recognition result comes from the dataset's existing train/validation split. A frame-group overlap audit found related frame sequences in both splits. Therefore, this score should not be interpreted as independent signer-level performance or real-world webcam accuracy. Further evaluation is required.
+**Reported validation accuracy: 95.82%**
 
-## Datasets
+**Important evaluation limitation:** This result comes from the dataset's existing train/validation split. A frame-group overlap audit identified related frame sequences across both splits. Therefore, this result should not be interpreted as independent signer-level performance or real-world webcam accuracy.
 
-The project uses the following research datasets:
+Further independent evaluation is required.
 
-- **BdSL47:** [Mendeley Data – BdSL47](https://data.mendeley.com/datasets/pbb3w3f92y/3)
-- **BdSL126:** [Mendeley Data – BdSL126](https://data.mendeley.com/datasets/39j93bttsr/1)
+## 🛠️ Technology Stack
 
-Please follow the original dataset licenses and usage conditions.
+| Technology | Purpose |
+|---|---|
+| Python | Core development |
+| OpenCV | Image and video processing |
+| MediaPipe | Hand landmark extraction |
+| Scikit-learn | Machine learning |
+| NumPy | Numerical computation |
+| Pandas | Dataset processing |
+| Joblib | Model serialization |
+| YOLO | Computer vision experiments |
+| Streamlit | Application interface |
+| gTTS | Text-to-speech |
 
-Datasets and trained model files are not included in this GitHub repository.
-
-## Project Structure
+## 📂 Project Structure
 
 ```text
-global_sign_language_translator/
+global-sign-language-translator/
 │
 ├── app.py
 ├── collect_data.py
@@ -94,100 +114,163 @@ global_sign_language_translator/
 ├── config/
 │   └── languages.json
 │
+├── datasets/
+│   └── processed/
+│
+├── models/
+│   └── trained model artifacts
+│
 ├── scripts/
-│   ├── landmark_utils.py
-│   ├── prepare_bdsl47.py
-│   ├── train_bdsl47.py
-│   ├── train_bdsl126_pose_model.py
-│   ├── unified_bdsl_webcam.py
+│   ├── analyze_bdsl47_confusion.py
+│   ├── check_svm_load.py
+│   ├── check_svm_models.py
+│   ├── evaluate_bdsl47_5fold.py
 │   └── other training and evaluation scripts
 │
 ├── src/
-│   └── features.py
+│   ├── features.py
+│   ├── model_loader.py
+│   └── asl_cnn.py
+│
+├── external/
+│   └── asl_landmark_project/
 │
 └── reports/
     └── model evaluation reports
 ```
 
-## Installation
+*Note: Large datasets and trained model files are excluded from the Git source repository. Their distribution will be documented separately.*
 
-### 1. Clone the repository
+## ⚙️ Installation
+
+### Prerequisites
+
+- Python 3.10 or compatible version
+- Git
+- Webcam
+- Windows, Linux, or macOS
+
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/sakib0003/global-sign-language-translator.git
+
 cd global-sign-language-translator
 ```
 
-### 2. Create a virtual environment
+### 2. Create a Virtual Environment
 
 Windows PowerShell:
 
 ```powershell
 py -3.10 -m venv .venv
+
 .venv\Scripts\Activate.ps1
 ```
 
-### 3. Install dependencies
+### 3. Install Dependencies
 
 ```bash
 python -m pip install --upgrade pip
+
 pip install -r requirements.txt
 ```
 
-### 4. Download datasets
+### 4. Download Required Datasets and Models
 
-Download the BdSL47 and BdSL126 datasets from their original sources and place them in the appropriate dataset folders.
+Download the original research datasets:
 
-### 5. Train models
+- [BdSL47 Dataset](https://data.mendeley.com/datasets/pbb3w3f92y/3)
+- [BdSL126 Dataset](https://data.mendeley.com/datasets/39j93bttsr/1)
 
-Use the relevant scripts in the `scripts/` directory to prepare datasets, extract landmarks, and train models.
+Trained model artifacts must also be available in the expected `models/` directory.
 
-### 6. Run webcam recognition
+Follow the original dataset licenses and usage conditions.
 
-```powershell
-python scripts/unified_bdsl_webcam.py
+### 5. Run the Application
+
+```bash
+streamlit run app.py
 ```
 
-Select a recognition mode from the application.
+**Note:** The application requires the corresponding trained models and dependencies to be available locally.
 
-Note: Required datasets and trained model files must be prepared locally before running the corresponding recognition features.
+## 📊 Research and Evaluation
 
-## Important Limitations
+The project includes scripts for:
 
-- Current development focuses on static sign recognition.
-- Recognition accuracy can vary with lighting, camera position, background, and signer.
+- Cross-signer evaluation
+- Confusion matrix generation
+- Class-wise performance analysis
+- Model loading verification
+- Model comparison
+
+Evaluation scripts are available in the `scripts/` directory.
+
+The project prioritizes signer-independent evaluation because ordinary random train/test splits can overestimate performance when samples from the same signer appear in both sets.
+
+## 🗺️ Development Roadmap
+
+- [x] BdSL alphabet recognition
+- [x] BdSL digit recognition
+- [x] BdSL word recognition
+- [x] Hand landmark extraction
+- [x] Webcam-based recognition
+- [x] Sentence builder
+- [x] Bengali text-to-speech
+- [x] English text-to-speech
+- [x] Signer-independent alphabet evaluation
+- [ ] Improve recognition robustness
+- [ ] Improve signer-independent word recognition
+- [ ] Develop sentence-level linguistic translation
+- [ ] Expand support for American Sign Language (ASL)
+- [ ] Explore additional sign languages
+- [ ] Conduct broader real-world evaluation
+
+## ⚠️ Limitations
+
+- Recognition performance may vary with lighting, camera position, background, and signer.
 - Dataset validation accuracy does not guarantee real-world performance.
-- Continuous sign language and full sentence translation are not yet complete.
-- BdSL, ASL, and other sign languages require separate datasets and language-specific models.
+- Recognizing individual signs is not equivalent to understanding complete sign-language grammar.
+- Full sentence-level linguistic translation remains future work.
+- Each sign language requires its own datasets, linguistic understanding, and evaluation.
 
-## Future Roadmap
+## 🤝 Ethical Considerations
 
-1. Improve BdSL alphabet and digit recognition.
-2. Improve word recognition using independent signer and recording splits.
-3. Develop a Bengali sentence builder.
-4. Add Bengali text-to-speech.
-5. Explore English translation.
-6. Expand support to ASL and other sign languages.
-7. Evaluate the system with Deaf and fluent sign language users.
+Sign languages are complete natural languages with their own grammar, vocabulary, and linguistic structures.
 
-## Ethical Considerations
+This project aims to support accessibility and communication. Dataset usage and future data collection should respect:
 
-Sign languages are complete natural languages, not simply collections of hand gestures.
+- Consent and privacy
+- Dataset licensing
+- Deaf community participation
+- Linguistic accuracy
+- Responsible AI development
 
-The project aims to support accessibility and communication. Dataset collection should respect consent, privacy, licensing, and the linguistic knowledge of Deaf communities.
+This project is a research prototype, not an authoritative interpreter for medical, legal, or emergency communication.
 
-This project is a research and development prototype, not an authoritative interpreter for medical, legal, or emergency communication.
-
-## Contributing
+## 🤝 Contributing
 
 Contributions, suggestions, research collaboration, and feedback are welcome.
 
-## License
+If you would like to contribute:
 
-A license has not yet been selected. Please contact the repository owner before redistributing or reusing project materials.
+1. Fork the repository.
+2. Create a feature branch.
+3. Make your changes.
+4. Submit a pull request.
+
+## 📄 License
+
+A license has not yet been selected. Until a license is added, reuse and redistribution permissions are not granted by this repository.
 
 ---
 
+## 👨‍💻 Project Information
+
 **Project:** Global AI Sign Language Translator  
-**Initial Language:** Bangladesh Sign Language (BdSL)  
-**GitHub:** https://github.com/sakib0003/global-sign-language-translator
+**Initial Focus:** Bangladesh Sign Language (BdSL)  
+**Development Area:** Artificial Intelligence, Machine Learning, and Computer Vision
+
+**GitHub Repository:**  
+https://github.com/sakib0003/global-sign-language-translator
