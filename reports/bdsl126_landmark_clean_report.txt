@@ -1,9 +1,10 @@
-BdSL-126 Clean Landmark Model Report
+BdSL126 ExtraTrees Model Report
 
-Accuracy: 89.88%
+Validation Accuracy: 89.88%
 Train samples: 10330
 Validation samples: 2609
-Classes: 126
+Word classes: 126
+Classifier: ExtraTrees
 
                precision    recall  f1-score   support
 

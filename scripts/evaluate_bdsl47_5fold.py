@@ -1,245 +1,406 @@
 
-import os
-import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from sklearn.ensemble import ExtraTreesClassifier, RandomForestClassifier
-from sklearn.svm import SVC
 from sklearn.model_selection import GroupKFold
-from sklearn.metrics import (
-    accuracy_score,
-    f1_score,
-    classification_report
+from sklearn.svm import SVC
+from sklearn.metrics import accuracy_score
+
+
+# ==========================================
+# 1. PROJECT PATHS
+# ==========================================
+
+ROOT = Path(__file__).resolve().parents[1]
+
+CSV_PATH = (
+    ROOT / "datasets" / "processed"
+    / "bdsl47_landmarks.csv"
 )
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPORT_DIR = ROOT / "reports"
+REPORT_DIR.mkdir(parents=True, exist_ok=True)
 
-sys.path.insert(0, os.path.join(ROOT, "scripts"))
-
-from landmark_utils import normalize_landmarks
-
-CSV_PATH = os.path.join(
-    ROOT, "datasets", "processed", "bdsl47_landmarks.csv"
+OUTPUT_CSV = (
+    REPORT_DIR / "bdsl47_alphabet_svm_fold_accuracy.csv"
 )
 
-N_SPLITS = 5
-RANDOM_STATE = 42
 
-print("\nLoading dataset...")
+# ==========================================
+# 2. LOAD DATASET
+# ==========================================
+
+print("\nLoading BdSL47 dataset...")
+
+if not CSV_PATH.exists():
+    raise FileNotFoundError(
+        f"Dataset not found: {CSV_PATH}"
+    )
 
 df = pd.read_csv(CSV_PATH)
 
-alphabet = df[
-    df["label"].astype(str).str.contains(
-        "Sign Alphabets", case=False, na=False
-    )
-].copy()
+print("\nAvailable Columns:")
+print(df.columns.tolist())
 
-if alphabet.empty:
-    raise ValueError("Alphabet dataset not found.")
 
-feature_columns = [
-    col for col in alphabet.columns
-    if col.startswith(("x", "y", "z"))
+# ==========================================
+# 3. DETECT LABEL COLUMN
+# ==========================================
+
+label_candidates = [
+    "label",
+    "class",
+    "sign",
+    "target"
 ]
 
-if len(feature_columns) != 63:
-    raise ValueError(f"Expected 63 features, found {len(feature_columns)}")
-
-alphabet[feature_columns] = alphabet[feature_columns].apply(
-    pd.to_numeric, errors="coerce"
+LABEL_COL = next(
+    (
+        col for col in label_candidates
+        if col in df.columns
+    ),
+    None
 )
 
-alphabet = alphabet.dropna(
-    subset=feature_columns + ["label", "signer"]
-).reset_index(drop=True)
+if LABEL_COL is None:
+    raise ValueError(
+        "Label column not found. "
+        f"Available columns: {df.columns.tolist()}"
+    )
 
-X_raw = alphabet[feature_columns].to_numpy(dtype=np.float32)
-y = alphabet["label"].astype(str).to_numpy()
-groups = alphabet["signer"].astype(str).to_numpy()
+
+# ==========================================
+# 4. SELECT ALPHABET DATA
+# ==========================================
+
+label_text = df[LABEL_COL].astype(str)
+
+alphabet_mask = label_text.str.contains(
+    "Sign Alphabets",
+    case=False,
+    na=False
+)
+
+if alphabet_mask.any():
+
+    alphabet_df = df.loc[alphabet_mask].copy()
+
+    alphabet_df[LABEL_COL] = (
+        alphabet_df[LABEL_COL]
+        .astype(str)
+        .str.split("__")
+        .str[-1]
+    )
+
+else:
+
+    category_candidates = [
+        "section",
+        "dataset",
+        "source",
+        "category",
+        "data_type",
+        "sign_type"
+    ]
+
+    CATEGORY_COL = next(
+        (
+            col for col in category_candidates
+            if col in df.columns
+        ),
+        None
+    )
+
+    if CATEGORY_COL is None:
+        raise ValueError(
+            "Could not identify alphabet data. "
+            "Please check the label/category columns. "
+            f"Available columns: {df.columns.tolist()}"
+        )
+
+    alphabet_mask = df[CATEGORY_COL].astype(str).str.contains(
+        "Sign Alphabets",
+        case=False,
+        na=False
+    )
+
+    alphabet_df = df.loc[alphabet_mask].copy()
+
+if alphabet_df.empty:
+    raise ValueError("Alphabet dataset is empty.")
+
+
+# ==========================================
+# 5. DETECT SIGNER COLUMN
+# ==========================================
+
+signer_candidates = [
+    "signer",
+    "signer_id",
+    "signer_group",
+    "user",
+    "user_id",
+    "participant",
+    "participant_id",
+    "group",
+    "group_id"
+]
+
+SIGNER_COL = next(
+    (
+        col for col in signer_candidates
+        if col in alphabet_df.columns
+    ),
+    None
+)
+
+if SIGNER_COL is None:
+    raise ValueError(
+        "Signer column not found. "
+        f"Available columns: {alphabet_df.columns.tolist()}"
+    )
+
+
+# ==========================================
+# 6. LANDMARK FEATURES
+# ==========================================
+
+FEATURES = [
+    f"{axis}{i:02d}"
+    for i in range(21)
+    for axis in ("x", "y", "z")
+]
+
+missing_features = [
+    col for col in FEATURES
+    if col not in alphabet_df.columns
+]
+
+if missing_features:
+    raise ValueError(
+        f"Missing landmark features: {missing_features}"
+    )
+
+
+# ==========================================
+# 7. PREPARE DATA
+# ==========================================
+
+X_df = alphabet_df[FEATURES].copy()
+
+X_df = X_df.replace(
+    [np.inf, -np.inf],
+    np.nan
+)
+
+X_df = X_df.fillna(0)
+
+X = X_df.to_numpy(dtype=np.float32)
+
+y = alphabet_df[LABEL_COL].astype(str).to_numpy()
+
+groups = alphabet_df[SIGNER_COL].astype(str).to_numpy()
 
 classes = np.unique(y)
-signers = np.unique(groups)
 
-print("Rows:", len(alphabet))
-print("Classes:", len(classes))
-print("Signers:", len(signers))
+total_classes = len(classes)
+total_signers = len(np.unique(groups))
 
-if len(signers) < N_SPLITS:
-    raise ValueError("Not enough signers for 5-fold evaluation.")
+print("\n===================================")
+print("BdSL Alphabet Dataset")
+print("===================================")
 
-if len(classes) != 37:
-    raise ValueError(f"Expected 37 classes, found {len(classes)}")
+print("Total Rows:", len(X))
+print("Total Classes:", total_classes)
+print("Total Signers:", total_signers)
+print("Total Features:", X.shape[1])
 
-print("\nNormalizing landmarks...")
+if total_classes != 37:
+    raise ValueError(
+        f"Expected 37 alphabet classes, found {total_classes}. "
+        "Check alphabet filtering before training."
+    )
 
-X = np.array(
-    [normalize_landmarks(row) for row in X_raw],
-    dtype=np.float32
+if total_signers < 5:
+    raise ValueError(
+        "At least 5 different signers are required."
+    )
+
+
+# ==========================================
+# 8. SVM RBF MODEL
+# ==========================================
+
+model = SVC(
+    C=10,
+    kernel="rbf",
+    gamma="scale",
+    class_weight="balanced",
+    probability=False,
+    random_state=42
 )
 
-models = {
-    "SVM_RBF": SVC(
-        C=10,
-        kernel="rbf",
-        gamma="scale",
-        class_weight="balanced",
-        probability=False,
-        random_state=RANDOM_STATE
-    ),
 
-    "RandomForest": RandomForestClassifier(
-        n_estimators=300,
-        max_features="sqrt",
-        class_weight="balanced",
-        random_state=RANDOM_STATE,
-        n_jobs=-1
-    ),
+# ==========================================
+# 9. 5-FOLD GROUP CROSS VALIDATION
+# ==========================================
 
-    "ExtraTrees": ExtraTreesClassifier(
-        n_estimators=300,
-        max_features="sqrt",
-        class_weight="balanced",
-        random_state=RANDOM_STATE,
-        n_jobs=-1
+gkf = GroupKFold(n_splits=5)
+
+fold_results = []
+
+oof_predictions = np.empty(
+    len(y),
+    dtype=object
+)
+
+fold_accuracies = []
+
+print("\n===================================")
+print("Results: BdSL Alphabet Recognition")
+print("Model: SVM RBF")
+print("5-Fold GroupKFold Evaluation")
+print("===================================")
+
+
+for fold, (train_idx, test_idx) in enumerate(
+    gkf.split(X, y, groups),
+    start=1
+):
+
+    print(f"\n---------- Fold {fold}/5 ----------")
+
+    X_train = X[train_idx]
+    X_test = X[test_idx]
+
+    y_train = y[train_idx]
+    y_test = y[test_idx]
+
+    start_time = time.time()
+
+    model.fit(X_train, y_train)
+
+    training_time = time.time() - start_time
+
+    predictions = model.predict(X_test)
+
+    oof_predictions[test_idx] = predictions
+
+    # Actual fold-level accuracy
+    fold_accuracy = accuracy_score(
+        y_test,
+        predictions
     )
-}
 
-cv = GroupKFold(n_splits=N_SPLITS)
+    fold_accuracy_percent = fold_accuracy * 100
 
-folds = list(cv.split(X, y, groups))
+    fold_accuracies.append(
+        fold_accuracy_percent
+    )
 
-# Verify every sample is in exactly one test fold.
-test_counts = np.zeros(len(y), dtype=np.int32)
-
-for fold_number, (train_idx, test_idx) in enumerate(folds, 1):
-    test_counts[test_idx] += 1
-
-    train_signers = set(groups[train_idx])
-    test_signers = set(groups[test_idx])
-
-    if train_signers.intersection(test_signers):
-        raise RuntimeError("Signer leakage detected!")
-
-    if set(y[train_idx]) != set(classes):
-        raise RuntimeError(
-            f"Fold {fold_number}: training data missing classes."
-        )
-
-if not np.all(test_counts == 1):
-    raise RuntimeError("Some samples were not tested exactly once.")
-
-print("\n5-Fold signer-independent split verified.")
-
-for i, (_, test_idx) in enumerate(folds, 1):
     print(
-        f"Fold {i}:",
-        sorted(np.unique(groups[test_idx]))
+        f"Fold {fold} Accuracy: "
+        f"{fold_accuracy_percent:.2f}%"
     )
 
-all_results = {}
-
-for name, model_template in models.items():
-
-    print("\n" + "=" * 60)
-    print("MODEL:", name)
-    print("=" * 60)
-
-    oof_predictions = np.empty(len(y), dtype=object)
-    fold_accuracies = []
-    fold_f1_scores = []
-    total_training_time = 0.0
-
-    for fold_number, (train_idx, test_idx) in enumerate(folds, 1):
-
-        # Create a fresh model for every fold.
-        model = model_template.__class__(
-            **model_template.get_params()
-        )
-
-        start = time.time()
-
-        model.fit(X[train_idx], y[train_idx])
-
-        total_training_time += time.time() - start
-
-        predictions = model.predict(X[test_idx])
-
-        oof_predictions[test_idx] = predictions
-
-        accuracy = accuracy_score(y[test_idx], predictions)
-
-        macro_f1 = f1_score(
-            y[test_idx],
-            predictions,
-            labels=classes,
-            average="macro",
-            zero_division=0
-        )
-
-        fold_accuracies.append(accuracy)
-        fold_f1_scores.append(macro_f1)
-
-        print(
-            f"Fold {fold_number}: "
-            f"Accuracy={accuracy * 100:.2f}% | "
-            f"Macro F1={macro_f1:.4f} | "
-            f"Test signers={sorted(np.unique(groups[test_idx]))}"
-        )
-
-    if any(pred is None for pred in oof_predictions):
-        raise RuntimeError("Missing out-of-fold predictions.")
-
-    oof_accuracy = accuracy_score(y, oof_predictions)
-
-    oof_macro_f1 = f1_score(
-        y,
-        oof_predictions,
-        labels=classes,
-        average="macro",
-        zero_division=0
-    )
-
-    oof_weighted_f1 = f1_score(
-        y,
-        oof_predictions,
-        labels=classes,
-        average="weighted",
-        zero_division=0
-    )
-
-    mean_fold_accuracy = np.mean(fold_accuracies)
-    mean_fold_macro_f1 = np.mean(fold_f1_scores)
-
-    all_results[name] = {
-        "Mean Fold Accuracy (%)": mean_fold_accuracy * 100,
-        "OOF Accuracy (%)": oof_accuracy * 100,
-        "Mean Fold Macro F1": mean_fold_macro_f1,
-        "OOF Macro F1": oof_macro_f1,
-        "OOF Weighted F1": oof_weighted_f1,
-        "Total Training Time (seconds)": total_training_time
-    }
-
-    print("\nOOF Classification Report:")
     print(
-        classification_report(
-            y,
-            oof_predictions,
-            labels=classes,
-            zero_division=0
-        )
+        f"Training Samples: {len(train_idx)}"
     )
 
-print("\n" + "=" * 70)
-print("FINAL 5-FOLD SIGNER-INDEPENDENT RESULTS")
-print("=" * 70)
+    print(
+        f"Testing Samples: {len(test_idx)}"
+    )
 
-results_df = pd.DataFrame(all_results).T
+    print(
+        f"Training Signers: "
+        f"{len(np.unique(groups[train_idx]))}"
+    )
 
-print(results_df.round(4).to_string())
+    print(
+        f"Testing Signers: "
+        f"{len(np.unique(groups[test_idx]))}"
+    )
 
-print("\nEvaluation completed.")
-print("No model or dataset files were saved or modified.")
+    print(
+        f"Training Time: {training_time:.2f} seconds"
+    )
+
+    fold_results.append({
+        "Fold": fold,
+        "Accuracy (%)": fold_accuracy_percent,
+        "Training Samples": len(train_idx),
+        "Testing Samples": len(test_idx),
+        "Training Signers": len(
+            np.unique(groups[train_idx])
+        ),
+        "Testing Signers": len(
+            np.unique(groups[test_idx])
+        ),
+        "Training Time (seconds)": training_time
+    })
+
+
+# ==========================================
+# 10. FINAL FOLD-LEVEL RESULTS
+# ==========================================
+
+fold_df = pd.DataFrame(fold_results)
+
+mean_fold_accuracy = np.mean(
+    fold_accuracies
+)
+
+overall_oof_accuracy = accuracy_score(
+    y,
+    oof_predictions
+) * 100
+
+print("\n===================================")
+print("FINAL FOLD-LEVEL ACCURACY")
+print("Results: BdSL Alphabet Recognition")
+print("Model: SVM RBF")
+print("===================================")
+
+for _, row in fold_df.iterrows():
+
+    print(
+        f"Fold {int(row['Fold'])}: "
+        f"{row['Accuracy (%)']:.2f}%"
+    )
+
+print("\n-----------------------------------")
+
+print(
+    f"Mean Fold Accuracy: "
+    f"{mean_fold_accuracy:.2f}%"
+)
+
+print(
+    f"Overall OOF Accuracy: "
+    f"{overall_oof_accuracy:.2f}%"
+)
+
+
+# ==========================================
+# 11. SAVE CSV
+# ==========================================
+
+fold_df.to_csv(
+    OUTPUT_CSV,
+    index=False
+)
+
+print("\nFold results saved:")
+print(OUTPUT_CSV)
+
+
+# ==========================================
+# 12. COMPLETED
+# ==========================================
+
+print("\n===================================")
+print("EVALUATION COMPLETED SUCCESSFULLY")
+print("===================================")

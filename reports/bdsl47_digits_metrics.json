@@ -1,0 +1,26 @@
+{
+    "dataset": "BdSL47 Sign Digits",
+    "total_samples": 10000,
+    "training_samples": 8000,
+    "testing_samples": 2000,
+    "training_signers": 8,
+    "testing_signers": 2,
+    "classes": [
+        "sign00",
+        "sign01",
+        "sign02",
+        "sign03",
+        "sign04",
+        "sign05",
+        "sign06",
+        "sign07",
+        "sign08",
+        "sign09"
+    ],
+    "accuracy": 0.996,
+    "macro_f1": 0.9960024283722231,
+    "weighted_f1": 0.9960024283722231,
+    "random_state": 42,
+    "test_size": 0.2,
+    "model": "ExtraTreesClassifier"
+}
