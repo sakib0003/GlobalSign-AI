@@ -46,7 +46,7 @@ Its goal is to make sign language recognition more accessible and explore ways t
 | Sentence Builder | Implemented |
 | Bengali Text-to-Speech | Implemented |
 | English Text-to-Speech | Implemented |
-| English Translation | Planned |
+| English Translation | Implemented |
 | ASL Support | Experimental / Future Development |
 
 ## 🧠 Machine Learning Models
